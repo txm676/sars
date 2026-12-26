@@ -149,15 +149,22 @@ sar_linear <- function(data, normaTest =  "none", homoTest = "none",
   fit$homoTest <- homoTest
   #copying the non-linear models (for use in confint calculations)
   fit$model$exp <- expression(c + m*A)
-  fit$model$mod.fun <- function(A = A, par = par, model = model) {
-    eval(model$exp,list(A=A,c=par[1],m=par[2]))}
+  fit$model$mod.fun <- clean_model_fun(
+    function(A = A, par = par, model = model) {
+      eval(model$exp,list(A=A,c=par[1],m=par[2]))
+    },
+    baseenv()
+  )
   #rss function (for use in confInts of sar_average)
-  fit$model$rss.fun <- function(par,data, model, opt = TRUE){
-    S <- data$S
-    A <- data$A
-    res <- sum((S - model$mod.fun(A,par, model = model))^2)
-    res
-  }
+  fit$model$rss.fun <- clean_model_fun(
+    function(par,data, model, opt = TRUE){
+      S <- data$S
+      A <- data$A
+      res <- sum((S - model$mod.fun(A,par, model = model))^2)
+      res
+    },
+    baseenv()
+  )
   fit$neg_check <- any(fit$calculated < 0)
   class(fit) <- 'sars' 
   attr(fit, 'type') <- 'fit' 

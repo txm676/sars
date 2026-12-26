@@ -136,3 +136,55 @@ test_that("asymptotes are correctly calculated", {
   expect_true(length(which(s2$Model_table$Asymptote)) %in%
                 c(6,7))
 })
+
+test_that("sar_average model functions do not capture local environments or srcrefs", {
+  fit <- sar_average(data = galap, grid_start = "none",
+                     verb = FALSE, display = FALSE)
+  expect_lt(length(serialize(fit, NULL)), 500000)
+
+  has_source_attrs <- function(x) {
+    if (any(c("srcref", "srcfile", "wholeSrcref") %in% names(attributes(x)))) {
+      return(TRUE)
+    }
+    if (is.function(x)) {
+      return(has_source_attrs(body(x)) || has_source_attrs(formals(x)))
+    }
+    if (is.list(x) || is.pairlist(x) || is.expression(x)) {
+      return(any(vapply(x, has_source_attrs, logical(1))))
+    }
+    FALSE
+  }
+  expect_false(has_source_attrs(fit))
+
+  for (fi in fit$details$fits) {
+    for (el in fi$model) {
+      if (is.function(el) || inherits(el, "formula")) {
+        env <- environment(el)
+        if (!identical(env, baseenv()) && !isNamespace(env)) {
+          expect_false(any(c("fit", "data", "mod", "chars") %in% ls(env)))
+        }
+      }
+    }
+  }
+
+  tmp <- tempfile(fileext = ".rds")
+  on.exit(unlink(tmp), add = TRUE)
+  saveRDS(fit, tmp)
+  fit_loaded <- readRDS(tmp)
+
+  expect_equal(sar_pred(fit_loaded, area = c(100, 1000)),
+               sar_pred(fit, area = c(100, 1000)))
+  galap_as <- galap
+  colnames(galap_as) <- c("A", "S")
+  for (nm in names(fit_loaded$details$fits)) {
+    fi <- fit_loaded$details$fits[[nm]]
+    if (nm == "linear") {
+      expect_equal(fi$model$rss.fun(fi$par, galap_as, model = fi$model),
+                   fi$value)
+    } else {
+      expect_equal(fi$model$rss.fun(fi$par, galap_as, opt = FALSE),
+                   fi$value)
+      expect_length(fi$model$init(galap_as), length(fi$par))
+    }
+  }
+})
