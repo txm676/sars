@@ -4,6 +4,15 @@
 ##     internal functions to fit threshold models, using lm      #######
 ########################################################################
 
+#' candidate breakpoints for the continuous and zero slope models when
+#' nisl is set: from the nisl-th smallest to the nisl-th largest x
+#' @noRd
+nisl_sequence <- function(x, interval, nisl){
+  n <- nisl-1
+  if (n == 0) {n <- 1}
+  seq(min(sort(x)[-(1:n)]), max(rev(sort(x))[-(1:n)]), interval)
+}
+
 #' function to find the threshold for one threshold cont and zero slope
 #' @noRd
 find_one_threshold_cont <- function(x, y, fct, interval, nisl = NULL){
@@ -11,9 +20,7 @@ find_one_threshold_cont <- function(x, y, fct, interval, nisl = NULL){
     #max(x) - interval, to avoid having largest island as main threshold
     sequence <- seq(min(x), (max(x) - interval), interval) 
     } else {
-    n <- nisl-1
-    if (n == 0) {n <- 1}
-    sequence <- seq(min(sort(x)[-(1:n)]), max(rev(sort(x))[-(1:n)]), interval)
+    sequence <- nisl_sequence(x, interval, nisl)
   }
   s1 <- lapply(sequence, fct, x = x, y = y)
   #if multiple identical min values, which.min just returns the first one,
@@ -601,6 +608,8 @@ sar_threshold <- function(data, mod = "All", interval = NULL, nisl = NULL,
   res2 <- list(res, names, th, data, c(logAxes, logT))
   class(res2) <- c("threshold", "sars", "list")
   attr(res2, "type") <- "threshold"
+  #kept so that threshold_ci can search the same window
+  attr(res2, "nisl") <- nisl
   return(res2)
 }
 
@@ -639,6 +648,10 @@ sar_threshold <- function(data, mod = "All", interval = NULL, nisl = NULL,
 #'
 #'   Currently only available for the one-threshold continuous and left-
 #'   horizontal threshold models.
+#'
+#'   If \code{object} was fitted with \code{nisl}, the candidate breakpoints
+#'   are limited to the same window that \code{\link{sar_threshold}}
+#'   searched.
 #' @return A list of class "sars" with two elements. If method “F” is used, the
 #'   list contains only the confidence interval values. If method “boot” is
 #'   used, the list contains two elements. The first element is the full set of
@@ -668,6 +681,8 @@ threshold_ci <- function(object, cl = 0.95, method = "boot", interval = NULL,
   if (!"threshold" %in% class(object)) 
     stop("Object should be of class 'threshold'")
   names <- object[[2]]
+  #NULL if nisl was not used, or for fits made before it was stored
+  nisl <- attr(object, "nisl")
   if (!any(names %in% c("ContOne", "ZslopeOne"))) 
     stop("Confidence interval is only available for models ContOne and ZslopeOne")
   if (!is.null(interval)) {
@@ -713,7 +728,11 @@ threshold_ci <- function(object, cl = 0.95, method = "boot", interval = NULL,
         new.res <- sample(new.df$res, replace = T)
         xbt <- new.df$x
         ybt <- fit + new.res
-        sequence <- seq(min(xbt), max(xbt), interval)
+        if (is.null(nisl)){
+          sequence <- seq(min(xbt), max(xbt), interval)
+        } else {
+          sequence <- nisl_sequence(xbt, interval, nisl)
+        }
         s1 <- lapply(sequence, fct, x = xbt, y = ybt)
         w <- which.min(s1)
         if (length(w) == 1) {
@@ -755,7 +774,11 @@ threshold_ci <- function(object, cl = 0.95, method = "boot", interval = NULL,
       mods <- object[[1]][[j]]
       x <- object[[4]]$A
       y <- object[[4]]$S
-      x1 <- seq(min(x), max(x), interval)
+      if (is.null(nisl)){
+        x1 <- seq(min(x), max(x), interval)
+      } else {
+        x1 <- nisl_sequence(x, interval, nisl)
+      }
       mod <- object[[1]][[j]]
       res.lm <- summary(mod)
       S <- sapply(x1, fct, x = x, y = y)

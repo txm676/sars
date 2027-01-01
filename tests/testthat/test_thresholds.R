@@ -183,3 +183,21 @@ test_that("get_coef returns correct results", {
   expect_equal(as.vector(round(p3,2)), coefs2[[6]])
 })
 
+
+test_that("threshold_ci keeps to the nisl window", {
+  data(galap)
+  fit <- sar_threshold(galap, mod = c("ContOne", "ZslopeOne"),
+                       interval = 0.1, nisl = 3, non_th_models = FALSE,
+                       logAxes = "area", logT = log10)
+  expect_equal(attr(fit, "nisl"), 3)
+  x <- sort(fit[[4]]$A)
+  win <- c(x[3], rev(x)[3])
+  CIF <- threshold_ci(fit, method = "F", interval = 0.1)
+  set.seed(1)
+  CIB <- threshold_ci(fit, method = "boot", interval = 0.1, Nboot = 20,
+                      verb = FALSE)
+  for (j in 1:2) {
+    expect_true(CIF[[j]][1] >= win[1] && CIF[[j]][2] <= win[2])
+    expect_true(all(CIB[[1]][[j]] >= win[1] & CIB[[1]][[j]] <= win[2]))
+  }
+})
