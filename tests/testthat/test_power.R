@@ -55,3 +55,16 @@ test_that("sar_power returns warning for all identical species", {
   d$S <- 1
   expect_warning(sar_power(d), "All richness values identical")
 })
+
+
+test_that("sar_power fits when started at the nls optimum", {
+  data(aegean)
+  x <- aegean$a
+  y <- aegean$s
+  p <- coef(nls(y ~ c * x^z, start = list(c = 7, z = 0.2)))
+  fit <- sar_power(aegean, start = p, grid_start = "none", verb = FALSE)
+  expect_equal(unname(fit$par), unname(p), tolerance = 1e-4)
+  expect_true(is.finite(fit$value))
+  #the nls estimates and intervals are still added
+  expect_equal(ncol(fit$sigConf), 9)
+})

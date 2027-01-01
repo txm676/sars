@@ -212,7 +212,11 @@ rssoptim <- function(model, data, start = NULL, algo = "Nelder-Mead",
       yobs <- data$S
       xobs <- data$A
       nls_pow <- tryCatch(nls(yobs ~ c * xobs^z,
-                     start = list("c" = res1$par[1], "z" = res1$par[2])),
+                     #unname: res1$par is named, and named start values give
+                     #coefficients called c.c and z.z when nls converges in
+                     #0 iterations, which confint() then cannot match
+                     start = list("c" = unname(res1$par[1]),
+                                  "z" = unname(res1$par[2]))),
       error = function(e)NA)
       if (!anyNA(nls_pow)) {
         coef_nls_pow <- as.vector(coef(nls_pow))
