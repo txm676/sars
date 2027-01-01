@@ -80,6 +80,19 @@ test_that("sar_threshold returns correct results", {
 })
 
 
+test_that("threshold_ci accepts an interval when log areas are negative", {
+  data(niering)
+  fit <- sar_threshold(niering, mod = "ContOne", interval = 0.1,
+                       non_th_models = FALSE, logAxes = "area",
+                       logT = log10)
+  expect_true(all(fit[[4]]$A < 0))
+  CI <- threshold_ci(fit, method = "F", interval = 0.1)
+  expect_length(CI$ContOne, 2)
+  expect_error(threshold_ci(fit, method = "F", interval = 10),
+               "interval must be smaller than the range")
+})
+
+
 test_that("nisl argument returns correct results", {
   skip_on_cran()
   data(aegean2)
