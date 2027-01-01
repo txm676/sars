@@ -2,7 +2,7 @@
 
 ######################################## optimization function
 
-#' @importFrom stats formula optim shapiro.test ks.test cor.test pt confint coef
+#' @importFrom stats formula optim optimHess shapiro.test ks.test cor.test pt confint coef
 #' @importFrom nortest lillie.test
 
 rssoptim <- function(model, data, start = NULL, algo = "Nelder-Mead",
@@ -34,9 +34,16 @@ rssoptim <- function(model, data, start = NULL, algo = "Nelder-Mead",
   rssfun <- model$rss.fun
 
   #optimization (first result)
-  res1 <- tryCatch(optim(startMod, rssfun, hessian = TRUE, data = data,
+  #the Hessian is computed separately: with hessian = TRUE, a non-finite
+  #finite-difference value at the solution makes optim() error, which
+  #discarded fits that had converged
+  res1 <- tryCatch(optim(startMod, rssfun, hessian = FALSE, data = data,
                          method = algo, control = list(maxit = 50000)),
                    error = function(e){e})
+  if (!inherits(res1, "error")){
+    res1$hessian <- tryCatch(optimHess(res1$par, rssfun, data = data),
+                             error = function(e) NA)
+  }
 
   #Backtransformation of parameter values; the rssfun backtransforms
   #the values tried by optim for Rplus parameters before calculating rss
