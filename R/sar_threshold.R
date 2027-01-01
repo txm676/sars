@@ -673,8 +673,12 @@ threshold_ci <- function(object, cl = 0.95, method = "boot", interval = NULL,
   if (!is.null(interval)) {
     if (!is.numeric(interval) | length(interval) != 1) 
       stop("interval should be a numeric vector of length 1")
-    if (interval > max(object[[4]]$A)) 
-      stop("interval must be smaller than max", "area")
+    #object[[4]]$A is the (possibly log-transformed) area the breakpoint
+    #grid runs over, so compare interval with its range; log areas can be
+    #all negative (areas < 1), where max(A) would reject any interval
+    if (interval >= diff(range(object[[4]]$A)))
+      stop("interval must be smaller than the range of the",
+           " (transformed) area values")
   }
   if (is.null(interval)) {
     logAxes <- object[[5]][1]
