@@ -763,7 +763,9 @@ threshold_ci <- function(object, cl = 0.95, method = "boot", interval = NULL,
       S.opt <- min(S)
       Fstat <- (S - S.opt) / s2.opt
       alpha.ci <- 1 - cl
-      z <- qf(1 - alpha.ci, 1, res.lm$df[3])
+      #summary.lm df is c(p, n - p, p*): the cutoff needs the residual df
+      #(n - p), the same df that sigma^2 is estimated on
+      z <- qf(1 - alpha.ci, 1, res.lm$df[2])
       CI <- which(Fstat <= z)
       CI.lower <- x1[min(CI)]
       CI.upper <- x1[max(CI)]

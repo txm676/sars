@@ -130,12 +130,12 @@ test_that("threshold_ci returns correct results", {
   CI4 <- threshold_ci(fitT, method = "F", interval = NULL, Nboot = 3)
 
   #can't check actual boot answers as are random draws
-  expect_equal(round(CI2[[1]], 1), c(0.4, 1.2))
+  expect_equal(round(CI2[[1]], 1), c(0.6, 1.0))
   expect_equal(length(CI1[[1]]$ContOne), 3)
   expect_equal(length(CI1[[2]]$ContOne), 2)
   expect_true(is.numeric(CI3[[2]]$ZslopeOne[1]))
   expect_equal(length(CI3[[2]]), 2)
-  expect_equal(round(CI4[[2]], 1), c(0.1, 0.7))
+  expect_equal(round(CI4[[2]], 1), c(0.3, 0.6))
   expect_match(CI1$Method, "boot")
   expect_match(CI2[[2]], "F")
   expect_error(threshold_ci(fitT, method = "T"), 
@@ -151,6 +151,26 @@ test_that("threshold_ci returns correct results", {
                          non_th_models = FALSE, logAxes = "area", logT = log10)
   
   expect_no_error(plot(fitT3))
+})
+
+
+test_that("threshold_ci F method uses the residual degrees of freedom", {
+  data(galap)
+  fit <- sar_threshold(galap, mod = c("ContOne", "ZslopeOne"),
+                       interval = 0.1, non_th_models = FALSE,
+                       logAxes = "area", logT = log10)
+  CI <- threshold_ci(fit, method = "F", interval = 0.1, cl = 0.95)
+  x <- fit[[4]]$A
+  y <- fit[[4]]$S
+  grid <- seq(min(x), max(x), 0.1)
+  fcts <- list(ContOne = fct_cont_one, ZslopeOne = fct_zslope_one)
+  for (j in 1:2) {
+    mod <- fit[[1]][[j]]
+    rss <- sapply(grid, fcts[[fit[[2]][j]]], x = x, y = y)
+    Fstat <- (rss - min(rss)) / summary(mod)$sigma^2
+    inside <- grid[Fstat <= qf(0.95, 1, df.residual(mod))]
+    expect_equal(CI[[j]], range(inside))
+  }
 })
 
 
