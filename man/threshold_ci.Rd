@@ -53,6 +53,10 @@ Full details of the two approaches can be found in Toms and
 
   Currently only available for the one-threshold continuous and left-
   horizontal threshold models.
+
+  If \code{object} was fitted with \code{nisl}, the candidate breakpoints
+  are limited to the same window that \code{\link{sar_threshold}}
+  searched.
 }
 \examples{
 data(aegean2)
